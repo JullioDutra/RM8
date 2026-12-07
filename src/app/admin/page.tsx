@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: "Admin · Indexar fotos", robots: { i
 
 export default function AdminPage() {
   return (
+    <div className="bg-night text-white">
     <div className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="font-display text-5xl uppercase">Indexar fotos</h1>
       <p className="mt-3 text-white/65">
@@ -14,6 +15,7 @@ export default function AdminPage() {
         novo sempre que novas fotos forem adicionadas: só as novas são processadas.
       </p>
       <Indexer events={EVENTS.map((e) => ({ slug: e.slug, name: e.name }))} />
+    </div>
     </div>
   );
 }

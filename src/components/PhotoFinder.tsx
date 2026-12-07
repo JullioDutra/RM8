@@ -1,30 +1,50 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { averageDescriptors, detectMainFace, loadFaceApi } from "@/lib/face";
+import { averageDescriptors, detectInPhoto, detectSelfie, distance, fileToCanvas, toCanvas, warmup } from "@/lib/face";
 import { Gallery, type Photo } from "./Gallery";
 
 type Stage = "intro" | "camera" | "analyzing" | "searching" | "results";
+type FaceState = "loading" | "none" | "far" | "ok";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Lado maior do quadro analisado: rosto de selfie fica com ~150px, suficiente e rápido. */
+const FRAME_SIDE = 480;
+/** Quadros bons seguidos para capturar automaticamente. */
+const AUTO_FRAMES = 3;
+/** Rosto precisa ocupar ao menos esta fração da largura do quadro. */
+const MIN_FACE_RATIO = 0.18;
 
 export function PhotoFinder({ event }: { event: string }) {
   const [stage, setStage] = useState<Stage>("intro");
-  const [modelsReady, setModelsReady] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [faceState, setFaceState] = useState<FaceState>("loading");
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [selfie, setSelfie] = useState<string | null>(null);
-  const [capturing, setCapturing] = useState(false);
+  const [elapsed, setElapsed] = useState<number | null>(null);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const bufferRef = useRef<number[][]>([]);
+  const frameRef = useRef<HTMLCanvasElement | null>(null);
+  const capturedRef = useRef(false);
+  const startRef = useRef(0);
+  const cameraRef = useRef<HTMLDivElement>(null);
+  const [debug, setDebug] = useState<Record<string, number> | null>(null);
+  const mark = useCallback((k: string, ms: number) => setDebug((d) => (d ? { ...d, [k]: Math.round(ms) } : d)), []);
 
-  // Já começa a baixar os modelos enquanto a pessoa lê a página.
+  // Assim que a página abre: baixa os modelos, compila na GPU e acorda a API.
   useEffect(() => {
-    loadFaceApi()
-      .then(() => setModelsReady(true))
-      .catch(() => setError("Não foi possível carregar o reconhecimento facial. Recarregue a página."));
-  }, []);
+    if (new URLSearchParams(location.search).has("debug")) setDebug({});
+    const t = performance.now();
+    warmup().then(() => {
+      mark("preparo (modelos + GPU)", performance.now() - t);
+      setReady(true);
+    });
+    fetch("/api/search").catch(() => {});
+  }, [mark]);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -32,16 +52,106 @@ export function PhotoFinder({ event }: { event: string }) {
   }, []);
   useEffect(() => stopCamera, [stopCamera]);
 
+  const search = useCallback(
+    async (descriptor: number[]) => {
+      setStage("searching");
+      const t = performance.now();
+      try {
+        const res = await fetch("/api/search", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ event, descriptor }),
+        });
+        if (!res.ok) throw new Error();
+        const data = (await res.json()) as { photos: Photo[] };
+        mark("busca no servidor", performance.now() - t);
+        setPhotos(data.photos);
+        setElapsed(Math.round((performance.now() - startRef.current) / 100) / 10);
+        setStage("results");
+      } catch {
+        setError("Deu algo errado na busca. Tente de novo em instantes.");
+        setStage("intro");
+      }
+    },
+    [event, mark],
+  );
+
+  const capture = useCallback(() => {
+    const buf = bufferRef.current;
+    if (!buf.length || capturedRef.current) return;
+    capturedRef.current = true;
+    setSelfie(frameRef.current?.toDataURL("image/jpeg", 0.7) ?? null);
+    stopCamera();
+    mark("clique → captura", performance.now() - startRef.current);
+    search(averageDescriptors(buf.slice(-AUTO_FRAMES)));
+  }, [search, stopCamera, mark]);
+
+  // Análise ao vivo da câmera: quando o rosto fica estável, captura sozinho.
+  useEffect(() => {
+    if (stage !== "camera" || !ready) return;
+    let active = true;
+    const canvas = document.createElement("canvas");
+    let firstFrame = true;
+    setFaceState("none");
+
+    (async () => {
+      while (active && !capturedRef.current) {
+        const video = videoRef.current;
+        if (!video || video.readyState < 2 || !video.videoWidth) {
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
+        }
+        const tf = performance.now();
+        toCanvas(video, FRAME_SIDE, canvas);
+        const face = await detectSelfie(canvas);
+        mark(firstFrame ? "1º quadro" : "análise por quadro", performance.now() - tf);
+        firstFrame = false;
+        if (!active) break;
+
+        const buf = bufferRef.current;
+        if (!face) {
+          setFaceState("none");
+          buf.length = 0;
+        } else if (face.box.width / canvas.width < MIN_FACE_RATIO) {
+          setFaceState("far");
+          buf.length = 0;
+        } else {
+          setFaceState("ok");
+          // Se o rosto mudou muito (outra pessoa entrou), recomeça.
+          if (buf.length && distance(face.descriptor, averageDescriptors(buf)) > 0.35) buf.length = 0;
+          buf.push(face.descriptor);
+          if (buf.length > AUTO_FRAMES) buf.shift();
+          frameRef.current = canvas;
+        }
+        setProgress(Math.min(1, buf.length / AUTO_FRAMES));
+        if (buf.length >= AUTO_FRAMES) capture();
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [stage, ready, capture, mark]);
+
   async function openCamera() {
     setError(null);
+    bufferRef.current = [];
+    capturedRef.current = false;
+    setProgress(0);
+    setFaceState("loading");
+    const t = performance.now();
+    startRef.current = t;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } },
+        // 640x480 abre mais rápido e é mais que suficiente para o rosto.
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false,
       });
       streamRef.current = stream;
+      mark("abrir câmera", performance.now() - t);
       setStage("camera");
-      // espera o <video> montar
+      requestAnimationFrame(() => cameraRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
       requestAnimationFrame(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -53,71 +163,20 @@ export function PhotoFinder({ event }: { event: string }) {
     }
   }
 
-  async function search(descriptor: number[]) {
-    setStage("searching");
-    try {
-      const res = await fetch("/api/search", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ event, descriptor }),
-      });
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { photos: Photo[] };
-      setPhotos(data.photos);
-      setStage("results");
-    } catch {
-      setError("Deu algo errado na busca. Tente de novo em instantes.");
-      setStage("intro");
-    }
-  }
-
-  async function captureFromCamera() {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth || capturing) return;
-    setError(null);
-    setCapturing(true);
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d")!;
-
-    // Captura alguns quadros e faz a média: o resultado fica mais estável.
-    const descriptors: number[][] = [];
-    let preview: string | null = null;
-    for (let i = 0; i < 3; i++) {
-      ctx.drawImage(video, 0, 0);
-      const face = await detectMainFace(canvas);
-      if (face) {
-        descriptors.push(face.descriptor);
-        preview ??= canvas.toDataURL("image/jpeg", 0.7);
-      }
-      await sleep(150);
-    }
-    setCapturing(false);
-    if (!descriptors.length) {
-      setError("Não encontramos um rosto. Olhe para a câmera, em um lugar bem iluminado.");
-      return;
-    }
-    stopCamera();
-    setSelfie(preview);
-    await search(averageDescriptors(descriptors));
-  }
-
   async function handleFile(file: File) {
     setError(null);
     setStage("analyzing");
-    const url = URL.createObjectURL(file);
+    startRef.current = performance.now();
     try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      const face = await detectMainFace(img);
+      const canvas = await fileToCanvas(file, 1024);
+      await warmup();
+      const face = await detectInPhoto(canvas);
       if (!face) {
         setError("Não encontramos um rosto nessa foto. Tente outra, com o rosto bem visível.");
         setStage("intro");
         return;
       }
-      setSelfie(url);
+      setSelfie(toCanvas(canvas, 320).toDataURL("image/jpeg", 0.7));
       await search(face.descriptor);
     } catch {
       setError("Não foi possível abrir essa imagem.");
@@ -129,8 +188,16 @@ export function PhotoFinder({ event }: { event: string }) {
     setPhotos([]);
     setSelfie(null);
     setError(null);
+    setElapsed(null);
     setStage("intro");
   }
+
+  const hint: Record<FaceState, string> = {
+    loading: "Preparando o reconhecimento…",
+    none: "Posicione seu rosto no oval",
+    far: "Aproxime um pouco o rosto",
+    ok: "Perfeito, fique paradinho…",
+  };
 
   return (
     <div className="mt-10">
@@ -146,21 +213,19 @@ export function PhotoFinder({ event }: { event: string }) {
             🤳
           </div>
           <ol className="mt-6 space-y-2 text-left text-sm text-white/75">
-            <li><b className="text-gold">1.</b> Tire uma selfie olhando para a câmera, sem óculos escuros.</li>
-            <li><b className="text-gold">2.</b> A gente procura seu rosto em todas as fotos do encontro.</li>
-            <li><b className="text-gold">3.</b> Baixe suas fotos favoritas.</li>
+            <li><b className="text-gold">1.</b> Abra a câmera e olhe para ela, sem óculos escuros.</li>
+            <li><b className="text-gold">2.</b> A foto é tirada sozinha quando seu rosto for reconhecido.</li>
+            <li><b className="text-gold">3.</b> Pronto: aparecem só as fotos em que você está.</li>
           </ol>
           <button
             onClick={openCamera}
-            disabled={!modelsReady}
-            className="mt-7 w-full rounded-full bg-gold py-3.5 font-bold text-night transition hover:bg-gold-soft disabled:opacity-60"
+            className="mt-7 w-full rounded-full bg-gold py-3.5 font-bold text-night transition hover:bg-gold-soft"
           >
-            {modelsReady ? "Tirar selfie" : "Preparando…"}
+            Tirar selfie
           </button>
           <button
             onClick={() => fileRef.current?.click()}
-            disabled={!modelsReady}
-            className="mt-3 w-full rounded-full border border-white/25 py-3 font-semibold text-white/90 transition hover:border-white disabled:opacity-60"
+            className="mt-3 w-full rounded-full border border-white/25 py-3 font-semibold text-white/90 transition hover:border-white"
           >
             Escolher foto da galeria
           </button>
@@ -182,13 +247,20 @@ export function PhotoFinder({ event }: { event: string }) {
       )}
 
       {stage === "camera" && (
-        <div className="mx-auto max-w-md">
+        <div ref={cameraRef} className="mx-auto max-w-md">
           <div className="relative aspect-[3/4] overflow-hidden rounded-3xl bg-black">
             <video ref={videoRef} playsInline muted className="size-full -scale-x-100 object-cover" />
             <div
               aria-hidden
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[62%] w-[58%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 border-gold/80 shadow-[0_0_0_9999px_rgba(7,10,28,0.55)]"
+              className="pointer-events-none absolute left-1/2 top-[45%] h-[58%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 shadow-[0_0_0_9999px_rgba(7,10,28,0.55)] transition-colors duration-200"
+              style={{ borderColor: faceState === "ok" ? "#22c55e" : "rgba(255,199,44,.85)" }}
             />
+            <div className="absolute inset-x-10 bottom-14 h-1.5 overflow-hidden rounded-full bg-white/20">
+              <div className="h-full bg-green-500 transition-all duration-200" style={{ width: `${progress * 100}%` }} />
+            </div>
+            <p className="absolute inset-x-0 bottom-5 text-center text-sm font-semibold drop-shadow" aria-live="polite">
+              {ready ? hint[faceState] : hint.loading}
+            </p>
           </div>
           <div className="mt-5 flex gap-3">
             <button
@@ -201,11 +273,11 @@ export function PhotoFinder({ event }: { event: string }) {
               Voltar
             </button>
             <button
-              onClick={captureFromCamera}
-              disabled={capturing}
-              className="flex-[2] rounded-full bg-gold py-3 font-bold text-night disabled:opacity-70"
+              onClick={capture}
+              disabled={faceState !== "ok"}
+              className="flex-[2] rounded-full bg-gold py-3 font-bold text-night transition disabled:opacity-50"
             >
-              {capturing ? "Analisando…" : "Capturar"}
+              Capturar agora
             </button>
           </div>
         </div>
@@ -225,7 +297,13 @@ export function PhotoFinder({ event }: { event: string }) {
         </div>
       )}
 
-      {stage === "results" && <Gallery photos={photos} selfie={selfie} onRestart={restart} />}
+      {debug && (
+        <pre className="mx-auto mb-6 max-w-md rounded-xl bg-black/60 p-3 text-xs text-green-300">
+          {Object.entries(debug).map(([k, v]) => `${k}: ${v} ms`).join("\n") || "debug ligado"}
+        </pre>
+      )}
+
+      {stage === "results" && <Gallery photos={photos} selfie={selfie} elapsed={elapsed} onRestart={restart} />}
     </div>
   );
 }

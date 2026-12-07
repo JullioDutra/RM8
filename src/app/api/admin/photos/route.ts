@@ -5,6 +5,8 @@ import { isValidDriveId } from "@/lib/drive";
 import { getEvent } from "@/lib/events";
 import { db } from "@/lib/supabase";
 
+export const preferredRegion = "gru1";
+
 type Body = {
   event: string;
   driveFileId: string;
@@ -12,9 +14,13 @@ type Body = {
   width?: number;
   height?: number;
   faces: { descriptor: unknown; box?: unknown }[];
+  /** Miniatura gerada no navegador: data URL "data:image/webp;base64,..." */
+  thumb?: string;
 };
 
-/** Salva uma foto indexada e os rostos encontrados nela. */
+const MAX_THUMB = 400 * 1024;
+
+/** Salva uma foto indexada, a miniatura e os rostos encontrados nela. */
 export async function POST(req: Request) {
   if (!isAdmin(req)) return NextResponse.json({ error: "Senha incorreta" }, { status: 401 });
 
@@ -27,6 +33,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Descritor inválido" }, { status: 400 });
   }
 
+  // Miniatura → Supabase Storage (CDN). Falha aqui não impede a indexação.
+  let thumbPath: string | null = null;
+  const m = body.thumb?.match(/^data:(image\/(?:webp|jpeg));base64,(.+)$/);
+  if (m) {
+    const bytes = Buffer.from(m[2], "base64");
+    if (bytes.length <= MAX_THUMB) {
+      const path = `${body.event}/${body.driveFileId}.${m[1] === "image/webp" ? "webp" : "jpg"}`;
+      const { error } = await db()
+        .storage.from("thumbs")
+        .upload(path, bytes, { contentType: m[1], upsert: true, cacheControl: "31536000" });
+      if (!error) thumbPath = path;
+    }
+  }
+
   const { data: photo, error } = await db()
     .from("photos")
     .upsert(
@@ -37,6 +57,7 @@ export async function POST(req: Request) {
         width: body.width ?? null,
         height: body.height ?? null,
         face_count: descriptors.length,
+        thumb_path: thumbPath,
         indexed_at: new Date().toISOString(),
       },
       { onConflict: "drive_file_id" },
@@ -45,7 +66,8 @@ export async function POST(req: Request) {
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  await db().from("faces").delete().eq("photo_id", photo.id);
+  const { error: delError } = await db().from("faces").delete().eq("photo_id", photo.id);
+  if (delError) return NextResponse.json({ error: delError.message }, { status: 500 });
   if (descriptors.length) {
     const { error: facesError } = await db()
       .from("faces")
@@ -60,5 +82,5 @@ export async function POST(req: Request) {
     if (facesError) return NextResponse.json({ error: facesError.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, faces: descriptors.length });
+  return NextResponse.json({ ok: true, faces: descriptors.length, thumb: !!thumbPath });
 }

@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   if (!isAdmin(req)) return NextResponse.json({ error: "Senha incorreta" }, { status: 401 });
 
-  const slug = new URL(req.url).searchParams.get("event") ?? "";
+  const params = new URL(req.url).searchParams;
+  const slug = params.get("event") ?? "";
+  const all = params.get("all") === "1"; // reprocessar tudo (ex.: gerar miniaturas)
   const event = getEvent(slug);
   if (!event) return NextResponse.json({ error: "Evento não encontrado" }, { status: 404 });
   const folderId = process.env[event.folderEnv];
@@ -41,7 +43,7 @@ export async function GET(req: Request) {
       total: images.length,
       indexed: indexed.size,
       faces,
-      pending: images.filter((i) => !indexed.has(i.id)),
+      pending: all ? images : images.filter((i) => !indexed.has(i.id)),
     });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });

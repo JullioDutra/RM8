@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { preconnect, preload } from "react-dom";
 import { PhotoFinder } from "@/components/PhotoFinder";
 import { EVENTS, getEvent } from "@/lib/events";
 
@@ -18,8 +19,14 @@ export default async function FotosPage({ params }: Props) {
   const event = getEvent((await params).event);
   if (!event) notFound();
 
+  // Abre as conexões com as CDNs das fotos antes de precisar delas
+  preconnect("https://lh3.googleusercontent.com");
+  if (process.env.SUPABASE_URL) preconnect(process.env.SUPABASE_URL);
+  // O maior arquivo (modelo de reconhecimento, ~6 MB) começa a baixar junto com a página
+  preload("/models/face_recognition_model.bin", { as: "fetch", crossOrigin: "anonymous" });
+
   return (
-    <div className="bg-royal-texture min-h-[calc(100dvh-4rem)]">
+    <div className="bg-royal-texture min-h-[calc(100dvh-4rem)] text-white">
       <div className="mx-auto max-w-5xl px-5 pt-12 pb-20">
         <p className="text-center text-[11px] font-semibold uppercase tracking-poster text-white/70">
           {event.subtitle}

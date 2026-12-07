@@ -1,27 +1,47 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { downloadUrl, driveUrl, largeUrl, proxyUrl } from "@/lib/photos";
 
 export type Photo = {
   id: string;
   name: string;
   width: number | null;
   height: number | null;
+  /** Miniatura na CDN do Supabase (gerada na indexação) */
+  thumb: string | null;
   /** true = semelhança alta; false = "talvez seja você" */
   sure: boolean;
 };
 
-const thumb = (id: string, w = 800) => `/api/drive/image/${id}?w=${w}`;
-const downloadUrl = (id: string) => `https://drive.google.com/uc?export=download&id=${id}`;
-const driveUrl = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+/** Quantas miniaturas carregam já de cara (o resto conforme rola a tela). */
+const EAGER = 8;
+
+const thumbSources = (p: Photo) => [p.thumb, largeUrl(p.id, 480), proxyUrl(p.id, 400)].filter(Boolean) as string[];
+const largeSources = (p: Photo) => [largeUrl(p.id, 1600), proxyUrl(p.id, 1600)];
+
+/** <img> que tenta a próxima fonte se uma falhar. */
+function FallbackImg({
+  sources,
+  ...props
+}: { sources: string[] } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src">) {
+  const [i, setI] = useState(0);
+  useEffect(() => setI(0), [sources[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+    <img {...props} src={sources[i]} onError={() => i < sources.length - 1 && setI(i + 1)} />
+  );
+}
 
 export function Gallery({
   photos,
   selfie,
+  elapsed,
   onRestart,
 }: {
   photos: Photo[];
   selfie: string | null;
+  elapsed: number | null;
   onRestart: () => void;
 }) {
   const sure = photos.filter((p) => p.sure);
@@ -43,6 +63,7 @@ export function Gallery({
           <p className="text-sm text-white/60">
             {maybe.length > 0 && `+ ${maybe.length} que talvez sejam você. `}
             Toque numa foto para ampliar e baixar.
+            {elapsed !== null && <span className="text-white/35"> · {elapsed}s</span>}
           </p>
         </div>
         <button onClick={onRestart} className="rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold hover:border-white">
@@ -78,32 +99,48 @@ function Grid({ photos, offset, onOpen }: { photos: Photo[]; offset: number; onO
   if (!photos.length) return null;
   return (
     <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-      {photos.map((p, i) => (
-        <li key={p.id}>
-          <button
-            onClick={() => onOpen(offset + i)}
-            className="group block aspect-square w-full overflow-hidden rounded-xl bg-white/5"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={thumb(p.id, 400)}
-              alt={p.name}
-              loading="lazy"
-              className="size-full object-cover transition duration-300 group-hover:scale-105"
-            />
-          </button>
-        </li>
-      ))}
+      {photos.map((p, i) => {
+        const eager = offset + i < EAGER;
+        return (
+          <li key={p.id}>
+            <button
+              onClick={() => onOpen(offset + i)}
+              className="group block aspect-square w-full overflow-hidden rounded-xl bg-white/5"
+            >
+              <FallbackImg
+                sources={thumbSources(p)}
+                alt={p.name}
+                loading={eager ? "eager" : "lazy"}
+                fetchPriority={eager ? "high" : "auto"}
+                decoding="async"
+                className="size-full object-cover transition duration-300 group-hover:scale-105"
+              />
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
+function preload(p?: Photo) {
+  if (p) new Image().src = largeSources(p)[0];
+}
+
 function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number; onChange: (i: number | null) => void }) {
   const photo = photos[index];
+  const [loaded, setLoaded] = useState(false);
   const go = useCallback(
     (delta: number) => onChange((index + delta + photos.length) % photos.length),
     [index, photos.length, onChange],
   );
+
+  // Já deixa a anterior e a próxima carregando.
+  useEffect(() => {
+    setLoaded(false);
+    preload(photos[(index + 1) % photos.length]);
+    preload(photos[(index - 1 + photos.length) % photos.length]);
+  }, [index, photos]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -119,8 +156,22 @@ function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number;
     };
   }, [go, onChange]);
 
+  // Deslizar para os lados no celular
+  const [touchX, setTouchX] = useState<number | null>(null);
+
   return (
-    <div role="dialog" aria-modal className="fixed inset-0 z-50 flex flex-col bg-black/95">
+    <div
+      role="dialog"
+      aria-modal
+      className="fixed inset-0 z-50 flex flex-col bg-black/95"
+      onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        if (touchX === null) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+        setTouchX(null);
+      }}
+    >
       <div className="flex items-center justify-between p-3 text-sm text-white/70">
         <span>
           {index + 1} / {photos.length}
@@ -130,8 +181,21 @@ function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number;
         </button>
       </div>
       <div className="relative flex flex-1 items-center justify-center overflow-hidden px-2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={photo.id} src={thumb(photo.id, 1600)} alt={photo.name} className="max-h-full max-w-full object-contain" />
+        {/* Miniatura (já em cache) aparece na hora, enquanto a versão grande carrega */}
+        {!loaded && (
+          <FallbackImg
+            sources={thumbSources(photo)}
+            alt=""
+            className="absolute max-h-full max-w-full scale-100 object-contain blur-sm"
+          />
+        )}
+        <FallbackImg
+          key={photo.id}
+          sources={largeSources(photo)}
+          alt={photo.name}
+          onLoad={() => setLoaded(true)}
+          className={`relative max-h-full max-w-full object-contain transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
+        />
         {photos.length > 1 && (
           <>
             <button onClick={() => go(-1)} aria-label="Anterior" className="absolute left-2 rounded-full bg-white/10 px-4 py-3 text-xl hover:bg-white/20">

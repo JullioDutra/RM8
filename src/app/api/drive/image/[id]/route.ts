@@ -1,6 +1,8 @@
 import { isValidDriveId, thumbnailUrl } from "@/lib/drive";
 
-const SIZES = [400, 800, 1600] as const;
+export const preferredRegion = "gru1";
+
+const SIZES = [400, 800, 1600, 2048] as const;
 
 /**
  * Proxy de miniaturas do Drive: evita problemas de CORS na hora de
@@ -11,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!isValidDriveId(id)) return new Response("id inválido", { status: 400 });
 
   const wanted = Number(new URL(req.url).searchParams.get("w")) || 800;
-  const width = SIZES.find((s) => s >= wanted) ?? 1600;
+  const width = SIZES.find((s) => s >= wanted) ?? 2048;
 
   let upstream: Response;
   try {

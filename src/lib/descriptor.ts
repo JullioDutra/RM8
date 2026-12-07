@@ -11,6 +11,12 @@ export function toVector(d: number[]) {
   return `[${d.join(",")}]`;
 }
 
-/** Distâncias euclidianas entre descritores do face-api. */
-export const MATCH_SURE = 0.5;
-export const MATCH_MAYBE = 0.58;
+/**
+ * Limites de distância (euclidiana) entre descritores do face-api, calibrados com a
+ * busca expandida: mesma pessoa ficou entre 0,31 e 0,59; pessoas diferentes nunca
+ * abaixo de 0,62. Dá para ajustar sem mexer no código via variáveis de ambiente.
+ */
+export const MATCH_SURE = Number(process.env.MATCH_SURE) || 0.55;
+export const MATCH_MAYBE = Number(process.env.MATCH_MAYBE) || 0.58;
+/** Rostos tão parecidos que entram na média da busca expandida. */
+export const MATCH_SEED = 0.45;

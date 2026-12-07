@@ -2,7 +2,7 @@ import { Logo } from "./Logo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/5 bg-night">
+    <footer className="bg-night">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-5 py-10 text-center text-sm text-white/50 sm:flex-row sm:justify-between sm:text-left">
         <div className="flex items-center gap-4">
           <span className="text-4xl"><Logo /></span>

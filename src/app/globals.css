@@ -7,6 +7,8 @@
   --color-royal-deep: #071a6b;
   --color-gold: #ffc72c;
   --color-gold-soft: #ffd866;
+  --color-paper: #f5f6fa;
+  --color-line: #e3e6ef;
 
   --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-anton), "Impact", sans-serif;
@@ -18,8 +20,8 @@ html {
 }
 
 body {
-  background: var(--color-night);
-  color: #f4f6ff;
+  background: var(--color-paper);
+  color: var(--color-ink);
 }
 
 /* Fundo azul com textura, como nas artes do Instagram */

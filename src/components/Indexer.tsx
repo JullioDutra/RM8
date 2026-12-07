@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { detectAllFaces, loadFaceApi, loadImage } from "@/lib/face";
+import { detectAllFaces, loadFaceApi, loadImage, toCanvas } from "@/lib/face";
 
 type Pending = { id: string; name: string; width?: number; height?: number };
 type Status = { total: number; indexed: number; faces: number; pending: Pending[] };
@@ -9,6 +9,16 @@ type LogLine = { name: string; faces?: number; error?: string };
 
 const KEY = "rm8-admin-key";
 const WORKERS = 2;
+/** Resolução usada para achar rostos: maior = acha rostos menores em fotos de grupo. */
+const INDEX_WIDTH = 2048;
+const THUMB_SIDE = 480;
+
+/** Miniatura leve (WebP ~30 KB; JPEG no Safari, que não gera WebP). */
+function makeThumb(img: HTMLImageElement) {
+  const c = toCanvas(img, THUMB_SIDE);
+  const webp = c.toDataURL("image/webp", 0.78);
+  return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.8);
+}
 
 export function Indexer({ events }: { events: { slug: string; name: string }[] }) {
   const [password, setPassword] = useState("");
@@ -20,16 +30,17 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
   const [done, setDone] = useState(0);
   const [current, setCurrent] = useState<string | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
+  const [reindexAll, setReindexAll] = useState(false);
   const stopRef = useRef(false);
 
   useEffect(() => setPassword(sessionStorage.getItem(KEY) ?? ""), []);
 
-  async function check() {
+  async function check(all = reindexAll) {
     setBusy(true);
     setError(null);
     sessionStorage.setItem(KEY, password);
     try {
-      const res = await fetch(`/api/admin/pending?event=${event}`, { headers: { "x-admin-key": password } });
+      const res = await fetch(`/api/admin/pending?event=${event}${all ? "&all=1" : ""}`, { headers: { "x-admin-key": password } });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Erro");
       setStatus(data);
@@ -42,8 +53,9 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
   }
 
   async function processOne(p: Pending) {
-    const img = await loadImage(`/api/drive/image/${p.id}?w=1600`);
+    const img = await loadImage(`/api/drive/image/${p.id}?w=${INDEX_WIDTH}`);
     const faces = await detectAllFaces(img);
+    const thumb = makeThumb(img);
     const res = await fetch("/api/admin/photos", {
       method: "POST",
       headers: { "content-type": "application/json", "x-admin-key": password },
@@ -54,6 +66,7 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
         width: p.width ?? img.naturalWidth,
         height: p.height ?? img.naturalHeight,
         faces: faces.map((f) => ({ descriptor: f.descriptor, box: f.box })),
+        thumb,
       }),
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
@@ -68,7 +81,7 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
     setLog([]);
     setError(null);
     try {
-      await loadFaceApi();
+      await loadFaceApi("index");
     } catch {
       setError("Falha ao carregar os modelos de reconhecimento facial.");
       setRunning(false);
@@ -93,7 +106,8 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
     await Promise.all(Array.from({ length: WORKERS }, worker));
     setRunning(false);
     setCurrent(null);
-    await check();
+    setReindexAll(false);
+    await check(false);
   }
 
   const total = status?.pending.length ?? 0;
@@ -123,13 +137,26 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
           disabled={running}
         />
         <button
-          onClick={check}
+          onClick={() => check()}
           disabled={busy || running || !password}
           className="rounded-lg bg-white/10 px-5 py-2.5 font-semibold hover:bg-white/15 disabled:opacity-50"
         >
           {busy ? "Verificando…" : "Verificar Drive"}
         </button>
       </div>
+
+      <label className="flex items-center gap-2 text-sm text-white/70">
+        <input
+          type="checkbox"
+          checked={reindexAll}
+          onChange={(e) => {
+            setReindexAll(e.target.checked);
+            setStatus(null);
+          }}
+          disabled={running}
+        />
+        Reprocessar todas as fotos (não só as novas)
+      </label>
 
       {error && <p className="rounded-xl bg-red-500/15 px-4 py-3 text-sm text-red-100">{error}</p>}
 
@@ -164,7 +191,7 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
               onClick={run}
               className="mt-6 w-full rounded-full bg-gold py-3.5 font-bold text-night hover:bg-gold-soft"
             >
-              Indexar {total} foto{total > 1 ? "s" : ""} nova{total > 1 ? "s" : ""}
+              {reindexAll ? "Reprocessar" : "Indexar"} {total} foto{total > 1 ? "s" : ""}
             </button>
           )}
         </div>
