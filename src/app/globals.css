@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #070a1c;
+  --color-ink: #0c1235;
+  --color-royal: #0d2a9e;
+  --color-royal-deep: #071a6b;
+  --color-gold: #ffc72c;
+  --color-gold-soft: #ffd866;
+
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anton), "Impact", sans-serif;
+  --font-script: var(--font-yellowtail), cursive;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-night);
+  color: #f4f6ff;
+}
+
+/* Fundo azul com textura, como nas artes do Instagram */
+.bg-royal-texture {
+  background:
+    radial-gradient(120% 80% at 50% 0%, #1638c9 0%, transparent 60%),
+    radial-gradient(90% 60% at 50% 100%, #050f45 0%, transparent 70%),
+    linear-gradient(180deg, #0d2a9e 0%, #071a6b 100%);
+  position: relative;
+  isolation: isolate;
+}
+.bg-royal-texture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+.tracking-poster {
+  letter-spacing: 0.45em;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-rise {
+  animation: rise 0.6s ease-out both;
+}
