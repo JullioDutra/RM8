@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Gera um servidor enxuto em .next/standalone (roda com ~100 MB de RAM).
+  // O build é feito no GitHub Actions; o servidor só baixa o pacote pronto.
+  output: "standalone",
   async headers() {
     return [
       {

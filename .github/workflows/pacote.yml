@@ -1,0 +1,48 @@
+# Compila o site e publica um pacote pronto (rm8.tar.gz) na release "latest".
+# O servidor só baixa esse pacote – não precisa compilar nada lá (economiza RAM).
+name: Pacote do site
+
+on:
+  push:
+    branches: [main, ccr-ba61d9ec-yny4ra]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pacote
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+      - name: Montar pacote standalone
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+          cp -r deploy .next/standalone/deploy
+          echo "${GITHUB_SHA}" > .next/standalone/VERSION
+          tar -czf rm8.tar.gz -C .next/standalone .
+          ls -lh rm8.tar.gz
+
+      - name: Publicar na release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --title "Versão mais recente" --notes "Gerado automaticamente pelo GitHub Actions." --latest
+          gh release upload latest rm8.tar.gz --clobber
+          gh release edit latest --notes "Commit ${GITHUB_SHA} – $(date -u '+%Y-%m-%d %H:%M UTC')"

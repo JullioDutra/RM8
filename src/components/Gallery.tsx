@@ -208,7 +208,7 @@ function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number;
         )}
       </div>
       <div className="flex justify-center gap-3 p-4">
-        <a href={downloadUrl(photo.id)} className="rounded-full bg-gold px-6 py-3 font-bold text-night hover:bg-gold-soft">
+        <a href={downloadUrl(photo.id, photo.name)} download className="rounded-full bg-gold px-6 py-3 font-bold text-night hover:bg-gold-soft">
           Baixar em alta qualidade
         </a>
         <a href={driveUrl(photo.id)} target="_blank" rel="noreferrer" className="rounded-full border border-white/25 px-5 py-3 font-semibold">
