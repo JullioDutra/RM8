@@ -59,6 +59,7 @@ export async function POST(req: Request) {
         face_count: descriptors.length,
         thumb_path: thumbPath,
         indexed_at: new Date().toISOString(),
+        model: "arcface",
       },
       { onConflict: "drive_file_id" },
     )
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
         descriptors.map((d, i) => ({
           photo_id: photo.id,
           event: body.event,
-          descriptor: toVector(d!),
+          embedding: toVector(d!),
           box: body.faces[i].box ?? null,
         })),
       );

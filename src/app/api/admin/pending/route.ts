@@ -28,11 +28,13 @@ export async function GET(req: Request) {
     for (let from = 0; ; from += 1000) {
       const { data, error } = await db()
         .from("photos")
-        .select("drive_file_id, face_count")
+        .select("drive_file_id, face_count, model")
         .eq("event", slug)
         .range(from, from + 999);
       if (error) throw error;
+      // fotos indexadas com o modelo antigo (face-api) entram de novo na fila
       data.forEach((r) => {
+        if (r.model !== "arcface") return;
         indexed.add(r.drive_file_id);
         faces += r.face_count;
       });

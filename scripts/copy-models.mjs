@@ -15,7 +15,6 @@ const models = [
   "tiny_face_detector_model",
   "ssd_mobilenetv1_model",
   "face_landmark_68_model",
-  "face_recognition_model",
 ];
 
 if (!existsSync(src)) {
@@ -31,6 +30,17 @@ for (const m of models) {
   const gz = gzipSync(bin, { level: 9 });
   writeFileSync(join(dest, `${m}.bin`), gz);
   writeFileSync(join(raw, `${m}.bin`), bin);
+  before += bin.length;
+  after += gz.length;
+}
+// ArcFace (reconhecimento): convertido por scripts/convert-arcface.py, versionado em models/arcface
+const arc = join("models", "arcface");
+if (existsSync(arc)) {
+  for (const dir of [dest, raw]) cpSync(join(arc, "graph.json"), join(dir, "arcface.json"));
+  const bin = readFileSync(join(arc, "weights.bin"));
+  const gz = gzipSync(bin, { level: 9 });
+  writeFileSync(join(dest, "arcface.bin"), gz);
+  writeFileSync(join(raw, "arcface.bin"), bin);
   before += bin.length;
   after += gz.length;
 }

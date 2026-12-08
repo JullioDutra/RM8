@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { averageDescriptors, detectInPhoto, detectSelfie, distance, fileToCanvas, toCanvas, warmup } from "@/lib/face";
+import { averageDescriptors, detectInPhoto, detectSelfie, fileToCanvas, similarity, toCanvas, warmup } from "@/lib/face";
 import { Gallery, type Photo } from "./Gallery";
 
 type Stage = "intro" | "camera" | "analyzing" | "searching" | "results";
@@ -118,7 +118,7 @@ export function PhotoFinder({ event }: { event: string }) {
         } else {
           setFaceState("ok");
           // Se o rosto mudou muito (outra pessoa entrou), recomeça.
-          if (buf.length && distance(face.descriptor, averageDescriptors(buf)) > 0.35) buf.length = 0;
+          if (buf.length && similarity(face.descriptor, averageDescriptors(buf)) < 0.5) buf.length = 0;
           buf.push(face.descriptor);
           if (buf.length > AUTO_FRAMES) buf.shift();
           frameRef.current = canvas;

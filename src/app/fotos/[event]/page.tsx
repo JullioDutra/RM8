@@ -22,8 +22,8 @@ export default async function FotosPage({ params }: Props) {
   // Abre as conexões com as CDNs das fotos antes de precisar delas
   preconnect("https://lh3.googleusercontent.com");
   if (process.env.SUPABASE_URL) preconnect(process.env.SUPABASE_URL);
-  // O maior arquivo (modelo de reconhecimento, ~6 MB) começa a baixar junto com a página
-  preload("/models/face_recognition_model.bin", { as: "fetch", crossOrigin: "anonymous" });
+  // O maior arquivo (modelo de reconhecimento ArcFace, ~3 MB) começa a baixar junto com a página
+  preload("/models/arcface.bin", { as: "fetch", crossOrigin: "anonymous" });
 
   return (
     <div className="bg-royal-texture min-h-[calc(100dvh-4rem)] text-white">
