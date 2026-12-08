@@ -83,6 +83,22 @@ sudo bash /opt/rm8/current/deploy/caddy.sh rm8.seudominio.com.br             # a
 sudo bash /opt/rm8/current/deploy/https.sh rm8.seudominio.com.br
 ```
 
+### Convivência com o bot (duelo-de-craques)
+
+O RM8 usa o Caddy do bot: `caddy.sh` acrescenta um bloco marcado "RM8" em
+`/opt/duelo-de-craques/deploy/vps/Caddyfile`, que é versionado no repositório do bot.
+Se um dia o `atualizar.sh` do bot falhar no `git pull` reclamando de alterações locais
+no Caddyfile:
+
+```bash
+sudo bash /opt/rm8/current/deploy/caddy.sh --remover      # tira o bloco do RM8
+sh /opt/duelo-de-craques/deploy/vps/atualizar.sh          # atualiza o bot normalmente
+sudo bash /opt/rm8/current/deploy/caddy.sh rm8.191.252.92.187.sslip.io   # recoloca o RM8
+```
+
+Solução definitiva (quando for conveniente): `import sites/*.caddy` no Caddyfile do bot +
+volume `./sites:/etc/caddy/sites:ro` no compose, e o RM8 vira um arquivo fora do git.
+
 ## Novo encontro
 
 Adicione um item em `src/lib/events.ts` (com a variável de ambiente da pasta do Drive). A página
