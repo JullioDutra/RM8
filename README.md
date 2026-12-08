@@ -59,9 +59,25 @@ O conteúdo (datas, temas, fotos da galeria) fica em **`src/content/site.ts`**.
 5. Acesse `/admin`, digite a senha (`ADMIN_PASSWORD`) e clique em **Indexar**.
    Sempre que subirem novas fotos no Drive, rode de novo: só as novas são processadas.
 
-## Deploy
+## Deploy (VPS)
 
-Pensado para a Vercel: importe o repositório e configure as mesmas variáveis de ambiente.
+O site roda numa VPS junto com outros serviços, **isolado** deles:
+
+- O **GitHub Actions** compila a cada push e publica `rm8.tar.gz` na release `latest`
+  (o build usa ~800 MB de RAM; o servidor só baixa o pacote pronto).
+- No servidor o site usa ~100 MB, roda como usuário `rm8`, com Node próprio em
+  `/opt/rm8/node`, serviço systemd `rm8` limitado a 320 MB e só em `127.0.0.1:3100`.
+
+```bash
+# 1) diagnóstico (só leitura)
+curl -fsSL https://raw.githubusercontent.com/JullioDutra/RM8/ccr-ba61d9ec-yny4ra/deploy/diagnostico.sh | sudo bash
+# 2) instalar / atualizar (volta sozinho se a nova versão falhar)
+curl -fsSLo /tmp/rm8-instalar.sh https://raw.githubusercontent.com/JullioDutra/RM8/ccr-ba61d9ec-yny4ra/deploy/instalar.sh
+sudo bash /tmp/rm8-instalar.sh
+sudo nano /opt/rm8/shared/env        # preencher chaves e rodar o passo 2 de novo
+# 3) HTTPS (obrigatório para a câmera): domínio próprio ou "auto" (IP.sslip.io)
+sudo bash /opt/rm8/current/deploy/https.sh rm8.seudominio.com.br
+```
 
 ## Novo encontro
 

@@ -3,7 +3,7 @@
 # Mostra o que já roda (o bot), portas ocupadas, memória e servidor web,
 # para instalar o site do RM8 sem atrapalhar o que já existe.
 #
-#   curl -fsSL https://raw.githubusercontent.com/julliodutra/rm8/ccr-ba61d9ec-yny4ra/deploy/diagnostico.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/JullioDutra/RM8/ccr-ba61d9ec-yny4ra/deploy/diagnostico.sh | sudo bash
 
 sec() { printf '\n===== %s =====\n' "$1"; }
 has() { command -v "$1" >/dev/null 2>&1; }

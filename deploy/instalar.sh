@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala ou ATUALIZA o site do RM8 num servidor Ubuntu, isolado do que já roda nele.
 #
-#   curl -fsSLo /tmp/rm8-instalar.sh https://raw.githubusercontent.com/julliodutra/rm8/ccr-ba61d9ec-yny4ra/deploy/instalar.sh
+#   curl -fsSLo /tmp/rm8-instalar.sh https://raw.githubusercontent.com/JullioDutra/RM8/ccr-ba61d9ec-yny4ra/deploy/instalar.sh
 #   sudo bash /tmp/rm8-instalar.sh
 #
 # O que este script faz (e só isso):
@@ -19,7 +19,7 @@ RM8_DIR=/opt/rm8
 RM8_USER=rm8
 RM8_PORT="${RM8_PORT:-3100}"
 RM8_MEMORY_MAX="${RM8_MEMORY_MAX:-320M}"
-PACOTE_URL="${PACOTE_URL:-https://github.com/julliodutra/rm8/releases/download/latest/rm8.tar.gz}"
+PACOTE_URL="${PACOTE_URL:-https://github.com/JullioDutra/RM8/releases/download/latest/rm8.tar.gz}"
 NODE_MAJOR=22
 KEEP_RELEASES=3
 
