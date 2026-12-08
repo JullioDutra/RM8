@@ -27,6 +27,7 @@ type Tf = {
   sub(a: T, b: T | number): T;
   div(a: T, b: T | number): T;
   cast(x: T, dtype: "float32"): T;
+  zeros(shape: number[]): T;
   browser: { fromPixels(c: HTMLCanvasElement): T };
 };
 
@@ -114,7 +115,8 @@ function run({ tf, graph, weights }: Model, input: T): T {
           y = tf.depthwiseConv2d(p, weights[op.w], op.stride, "valid");
           if (op.k > 1) {
             const [n, h, w] = y.shape;
-            y = tf.reshape(tf.sum(tf.reshape(y, [n, h, w, op.group, op.k, op.mult]), 4), [n, h, w, op.group * op.mult]);
+            // tensores de no máximo 3 dimensões: alguns celulares/GPUs não compilam shaders de 6D
+            y = tf.reshape(tf.sum(tf.reshape(y, [n * h * w * op.group, op.k, op.mult]), 1), [n, h, w, op.group * op.mult]);
           }
         }
         y = tf.add(y, weights[op.b]);
@@ -186,20 +188,35 @@ export function alignFace(src: CanvasImageSource, points: [number, number][], ca
   return canvas;
 }
 
+/**
+ * Lote fixo: a GPU compila um conjunto de shaders por formato de tensor. Com lotes de
+ * tamanho variável (1, 7, 23 rostos…) os shaders se acumulavam até a GPU do navegador
+ * travar no meio da indexação. Sempre 8 (o último lote é completado com zeros).
+ */
+const BATCH = 8;
+
 /** Vetores (512, norma 1) dos rostos já alinhados. Similaridade = produto escalar. */
 export async function embedFaces(tf: unknown, faces: HTMLCanvasElement[]): Promise<number[][]> {
   if (!faces.length) return [];
   const m = await loadArcFace(tf);
-  const out = m.tf.tidy(() => {
-    const batch = m.tf.stack(faces.map((c) => m.tf.cast(m.tf.browser.fromPixels(c), "float32")));
-    return run(m, m.tf.div(m.tf.sub(batch, 127.5), 127.5));
-  });
-  const data = await out.data();
-  out.dispose();
-  const dim = data.length / faces.length;
-  return faces.map((_, i) => {
-    const v = Array.from(data.subarray(i * dim, (i + 1) * dim));
-    const norm = Math.hypot(...v) || 1;
-    return v.map((x) => x / norm);
-  });
+  const result: number[][] = [];
+  for (let start = 0; start < faces.length; start += BATCH) {
+    const chunk = faces.slice(start, start + BATCH);
+    // selfie (1 rosto) usa lote 1: mais rápido no celular e o formato também é sempre o mesmo
+    const size = faces.length === 1 ? 1 : BATCH;
+    const out = m.tf.tidy(() => {
+      const imgs = chunk.map((c) => m.tf.cast(m.tf.browser.fromPixels(c), "float32"));
+      while (imgs.length < size) imgs.push(m.tf.zeros([SIZE, SIZE, 3]));
+      return run(m, m.tf.div(m.tf.sub(m.tf.stack(imgs), 127.5), 127.5));
+    });
+    const data = await out.data();
+    out.dispose();
+    const dim = data.length / size;
+    for (let i = 0; i < chunk.length; i++) {
+      const v = Array.from(data.subarray(i * dim, (i + 1) * dim));
+      const norm = Math.hypot(...v) || 1;
+      result.push(v.map((x) => x / norm));
+    }
+  }
+  return result;
 }

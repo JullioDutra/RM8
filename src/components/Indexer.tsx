@@ -13,6 +13,13 @@ const WORKERS = 2;
 const INDEX_WIDTH = 2048;
 const THUMB_SIDE = 480;
 
+/** Erro da placa de vídeo do navegador: não adianta continuar, tem que recarregar a página. */
+class GpuError extends Error {}
+const GPU_MSG =
+  "A placa de vídeo do navegador travou. Recarregue a página (F5) e clique em Indexar de novo – continua de onde parou.";
+const isGpuError = (e: unknown) =>
+  e instanceof GpuError || /shader|webgl|context lost|CONTEXT_LOST|texture/i.test(String((e as Error)?.message ?? e));
+
 /** Miniatura leve (WebP ~30 KB; JPEG no Safari, que não gera WebP). */
 function makeThumb(img: HTMLImageElement) {
   const c = toCanvas(img, THUMB_SIDE);
@@ -32,6 +39,8 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
   const [log, setLog] = useState<LogLine[]>([]);
   const [reindexAll, setReindexAll] = useState(false);
   const stopRef = useRef(false);
+  /** Foto já processada com vários rostos: usada para conferir se a GPU ainda funciona. */
+  const canaryRef = useRef<{ img: HTMLImageElement; faces: number } | null>(null);
 
   useEffect(() => {
     if (!adminKey) setPassword(sessionStorage.getItem(KEY) ?? "");
@@ -57,6 +66,12 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
   async function processOne(p: Pending) {
     const img = await loadImage(`/api/drive/image/${p.id}?w=${INDEX_WIDTH}`);
     const faces = await detectAllFaces(img);
+    if (faces.length >= 3 && !canaryRef.current) canaryRef.current = { img, faces: faces.length };
+    if (!faces.length && canaryRef.current) {
+      // "0 rostos" pode ser a GPU travada em silêncio: confere numa foto que tinha rostos
+      const again = await detectAllFaces(canaryRef.current.img);
+      if (again.length < canaryRef.current.faces / 2) throw new GpuError(GPU_MSG);
+    }
     const thumb = makeThumb(img);
     const res = await fetch("/api/admin/photos", {
       method: "POST",
@@ -91,6 +106,7 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
     }
 
     const queue = [...status.pending];
+    let gpuFailed = false;
     const worker = async () => {
       while (queue.length && !stopRef.current) {
         const p = queue.shift()!;
@@ -99,7 +115,14 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
         try {
           line = { name: p.name, faces: await processOne(p) };
         } catch (e) {
-          line = { name: p.name, error: (e as Error).message };
+          if (isGpuError(e)) {
+            // nada foi salvo para esta foto; para tudo e pede para recarregar
+            stopRef.current = true;
+            gpuFailed = true;
+            line = { name: p.name, error: "placa de vídeo travou – não salvo" };
+          } else {
+            line = { name: p.name, error: (e as Error).message };
+          }
         }
         setLog((l) => [line, ...l].slice(0, 200));
         setDone((d) => d + 1);
@@ -110,6 +133,7 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
     setCurrent(null);
     setReindexAll(false);
     await check(false);
+    if (gpuFailed) setError(GPU_MSG);
   }
 
   const total = status?.pending.length ?? 0;
