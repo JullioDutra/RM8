@@ -1,9 +1,11 @@
 /**
- * Conteúdo do site – edite aqui sem mexer no resto do código.
- * Datas no formato ISO com fuso de Brasília: "2026-12-12T17:00:00-03:00".
+ * Tipos, formatação e o conteúdo padrão do site.
+ * O conteúdo de verdade é editado pelo /admin e fica no Supabase (src/lib/content.ts);
+ * os valores abaixo só aparecem se o banco não estiver acessível.
  */
 
 export type Meeting = {
+  id?: string;
   date: string;
   theme: string;
   description?: string;
@@ -16,7 +18,7 @@ export type Meeting = {
 
 export const PLACE = "Salão da Paróquia São José Operário";
 
-/** Encontros do grupo (os futuros aparecem como "próximos", os passados como "já aconteceram"). */
+/** Encontros padrão (os futuros aparecem como "próximos", os passados como "já aconteceram"). */
 export const MEETINGS: Meeting[] = [
   {
     // TODO: confirmar data e tema
@@ -38,21 +40,18 @@ export const MEETINGS: Meeting[] = [
   },
 ];
 
-/**
- * Fotos fixas da galeria. Use `driveId` (ID de um arquivo público do Drive)
- * ou `src` (arquivo colocado em /public/galeria).
- */
-export type GalleryPhoto = { driveId?: string; src?: string; alt: string };
+/** Fotos da página inicial/galeria: `src` (URL) ou `driveId` (arquivo público do Drive). */
+export type GalleryPhoto = { id?: string; driveId?: string; src?: string; alt: string; width?: number | null; height?: number | null };
 export const GALLERY: GalleryPhoto[] = [];
 
 export const INSTAGRAM = "https://instagram.com/jovensrm8";
 
-export function upcomingMeetings(now = new Date()) {
-  return MEETINGS.filter((m) => new Date(m.date) >= now).sort((a, b) => +new Date(a.date) - +new Date(b.date));
+export function upcomingMeetings(list: Meeting[] = MEETINGS, now = new Date()) {
+  return list.filter((m) => new Date(m.date) >= now).sort((a, b) => +new Date(a.date) - +new Date(b.date));
 }
 
-export function pastMeetings(now = new Date()) {
-  return MEETINGS.filter((m) => new Date(m.date) < now).sort((a, b) => +new Date(b.date) - +new Date(a.date));
+export function pastMeetings(list: Meeting[] = MEETINGS, now = new Date()) {
+  return list.filter((m) => new Date(m.date) < now).sort((a, b) => +new Date(b.date) - +new Date(a.date));
 }
 
 const TZ = "America/Sao_Paulo";

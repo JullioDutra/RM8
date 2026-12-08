@@ -3,18 +3,20 @@ import { FacePrefetch } from "@/components/FacePrefetch";
 import { Logo } from "@/components/Logo";
 import { MeetingCard } from "@/components/MeetingCard";
 import { PhotoGrid } from "@/components/PhotoGrid";
-import { GALLERY, INSTAGRAM, PLACE, fmtDay, fmtLong, fmtMonth, fmtTime, upcomingMeetings } from "@/content/site";
+import { INSTAGRAM, PLACE, fmtDay, fmtLong, fmtMonth, fmtTime, upcomingMeetings } from "@/content/site";
+import { getMeetings, getSitePhotos } from "@/lib/content";
 
-// Recalcula o "próximo encontro" a cada hora.
-export const revalidate = 3600;
+// Recalcula o "próximo encontro" a cada 10 min (edições no /admin atualizam na hora).
+export const revalidate = 600;
 
 function daysUntil(iso: string) {
   const days = Math.ceil((+new Date(iso) - Date.now()) / 86_400_000);
   return days <= 0 ? "é hoje!" : days === 1 ? "é amanhã" : `em ${days} dias`;
 }
 
-export default function Home() {
-  const [next, ...later] = upcomingMeetings();
+export default async function Home() {
+  const [meetings, photos] = await Promise.all([getMeetings(), getSitePhotos()]);
+  const [next, ...later] = upcomingMeetings(meetings);
 
   return (
     <>
@@ -98,7 +100,7 @@ export default function Home() {
           <SectionTitle eyebrow="Agenda" title="Depois disso" href="/encontros" link="Ver todos" />
           <div className="grid gap-3 md:grid-cols-2">
             {later.slice(0, 4).map((m) => (
-              <MeetingCard key={m.date} m={m} />
+              <MeetingCard key={m.id ?? m.date} m={m} />
             ))}
           </div>
         </section>
@@ -108,7 +110,7 @@ export default function Home() {
       <section className="bg-white">
         <div className="mx-auto max-w-6xl px-5 py-16">
           <SectionTitle eyebrow="Galeria" title="Nossos momentos" href="/galeria" link="Ver galeria" />
-          <PhotoGrid photos={GALLERY.slice(0, 6)} />
+          <PhotoGrid photos={photos.slice(0, 6)} />
         </div>
       </section>
 
@@ -149,9 +151,7 @@ export default function Home() {
       {/* CHAMADA FINAL */}
       <section className="bg-royal-texture text-white">
         <div className="mx-auto flex max-w-4xl flex-col items-center px-5 py-16 text-center">
-          <span className="text-7xl">
-            <Logo tagline />
-          </span>
+          <Logo size="hero" tagline />
           <p className="mt-8 font-script text-4xl text-gold">Volte! Ele te espera.</p>
           <a
             href={INSTAGRAM}

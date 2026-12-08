@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PhotoGrid } from "@/components/PhotoGrid";
-import { GALLERY } from "@/content/site";
+import { getSitePhotos } from "@/lib/content";
 
 export const metadata: Metadata = { title: "Galeria" };
+export const revalidate = 600;
 
-export default function GaleriaPage() {
+export default async function GaleriaPage() {
+  const photos = await getSitePhotos();
   return (
     <div className="mx-auto max-w-6xl px-5 py-14">
       <p className="text-xs font-semibold uppercase tracking-poster text-royal">Galeria</p>
@@ -18,7 +20,7 @@ export default function GaleriaPage() {
         .
       </p>
       <div className="mt-10">
-        <PhotoGrid photos={GALLERY} placeholders={9} />
+        <PhotoGrid photos={photos} placeholders={9} />
       </div>
     </div>
   );

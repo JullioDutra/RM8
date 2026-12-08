@@ -7,7 +7,8 @@ Site do grupo de jovens RM8 (Paróquia São José Operário).
 - **Página inicial** – apresentação do grupo com a identidade visual (azul royal + amarelo).
 - **Minhas fotos (`/fotos/metamorfose`)** – o encontrista tira uma selfie e o site mostra só as
   fotos do encontro em que ele aparece, direto do Google Drive.
-- **Admin (`/admin`)** – indexa as fotos da pasta do Drive (detecta e salva os rostos).
+- **Admin (`/admin`)** – o núcleo edita encontros, fotos da página inicial/galeria e a logo, e
+  indexa as fotos da pasta do Drive (detecta e salva os rostos).
 
 ## Páginas
 
@@ -15,9 +16,11 @@ Site do grupo de jovens RM8 (Paróquia São José Operário).
 - `/encontros` – próximos encontros e os que já aconteceram
 - `/galeria` – fotos fixas do grupo
 - `/fotos/metamorfose` – busca de fotos por selfie
-- `/admin` – indexação das fotos do Drive
+- `/admin` – encontros, fotos, logo e indexação (senha `ADMIN_PASSWORD`)
 
-O conteúdo (datas, temas, fotos da galeria) fica em **`src/content/site.ts`**.
+O conteúdo é editado no `/admin` e fica no Supabase (tabelas `meetings`, `site_photos`,
+`site_settings`; imagens no bucket `site`). `src/content/site.ts` só tem o conteúdo padrão,
+usado se o banco não responder.
 
 ## Como funciona a busca por rosto
 
@@ -27,10 +30,12 @@ O conteúdo (datas, temas, fotos da galeria) fica em **`src/content/site.ts`**.
 2. **Busca (encontrista):** a selfie é analisada **no celular** da pessoa; só o descritor é
    enviado para `/api/search`, que procura os rostos mais próximos no banco. A selfie não sai do
    aparelho e nada é armazenado.
-3. Busca precisa (`match_faces_precise`): entra o rosto a até 0,52 da selfie; um rosto um pouco
-   mais longe (até 0,58) só entra se for quase idêntico (≤ 0,40) a um rosto bem próximo da selfie.
-4. Distância ≤ 0,48 → "fotos com você"; o resto → "talvez seja você"
-   (ajuste com `MATCH_SURE` / `MATCH_MAYBE` / `MATCH_LINK` no env, sem recompilar).
+3. O vetor do rosto vem do **ArcFace** (InsightFace MobileFaceNet, 512-d, `src/lib/arcface.ts`,
+   pesos em `models/arcface`); o face-api só detecta e alinha o rosto.
+4. Busca (`match_faces_arc`, similaridade de cosseno): ≥ 0,40 → "fotos com você"; ≥ 0,30 →
+   "talvez seja você"; um rosto um pouco abaixo só entra se for quase idêntico a um rosto bem
+   parecido com a selfie. Ajuste com `MATCH_SURE` / `MATCH_MAYBE` / `MATCH_SEED` / `MATCH_LINK`
+   no env, sem recompilar.
 
 ### Desempenho
 

@@ -5,7 +5,7 @@ export function Footer() {
     <footer className="bg-night">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-5 py-10 text-center text-sm text-white/50 sm:flex-row sm:justify-between sm:text-left">
         <div className="flex items-center gap-4">
-          <span className="text-4xl"><Logo /></span>
+          <Logo size="footer" />
           <div>
             <p className="font-semibold text-white/80">Jovens Herdeiros de Cristo</p>
             <p>Paróquia São José Operário</p>

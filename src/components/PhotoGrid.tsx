@@ -22,7 +22,7 @@ export function PhotoGrid({ photos, placeholders = 6 }: { photos: GalleryPhoto[]
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {photos.map((p, i) => (
-        <li key={p.driveId ?? p.src} className={i === 0 ? "sm:col-span-2 sm:row-span-2" : ""}>
+        <li key={p.id ?? p.driveId ?? p.src} className={i === 0 ? "aspect-[4/3] sm:col-span-2 sm:row-span-2 sm:aspect-auto" : "aspect-[4/3]"}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={p.src ?? largeUrl(p.driveId!, i === 0 ? 1200 : 600)}

@@ -11,7 +11,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <Link href="/" aria-label="RM8 – início" className="rounded-xl bg-royal-deep px-3 py-1 text-2xl">
+        <Link href="/" aria-label="RM8 – início" className="flex items-center">
           <Logo />
         </Link>
         <nav className="flex items-center gap-1 text-sm font-semibold">

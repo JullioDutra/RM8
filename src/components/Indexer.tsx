@@ -20,8 +20,8 @@ function makeThumb(img: HTMLImageElement) {
   return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.8);
 }
 
-export function Indexer({ events }: { events: { slug: string; name: string }[] }) {
-  const [password, setPassword] = useState("");
+export function Indexer({ events, adminKey }: { events: { slug: string; name: string }[]; adminKey?: string }) {
+  const [password, setPassword] = useState(adminKey ?? "");
   const [event, setEvent] = useState(events[0]?.slug ?? "");
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,9 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
   const [reindexAll, setReindexAll] = useState(false);
   const stopRef = useRef(false);
 
-  useEffect(() => setPassword(sessionStorage.getItem(KEY) ?? ""), []);
+  useEffect(() => {
+    if (!adminKey) setPassword(sessionStorage.getItem(KEY) ?? "");
+  }, [adminKey]);
 
   async function check(all = reindexAll) {
     setBusy(true);
@@ -127,7 +129,7 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
             <option key={e.slug} value={e.slug}>{e.name}</option>
           ))}
         </select>
-        <input
+        {!adminKey && <input
           type="password"
           placeholder="Senha de admin"
           value={password}
@@ -135,7 +137,7 @@ export function Indexer({ events }: { events: { slug: string; name: string }[] }
           onKeyDown={(e) => e.key === "Enter" && check()}
           className="flex-1 rounded-lg bg-night px-3 py-2.5"
           disabled={running}
-        />
+        />}
         <button
           onClick={() => check()}
           disabled={busy || running || !password}
