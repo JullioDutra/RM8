@@ -99,6 +99,9 @@ rm -rf "$tmp"
 chown -R "$RM8_USER:$RM8_USER" "$release"
 ok "Versão $(cut -c1-7 "$release/VERSION" 2>/dev/null || echo '?') em $release"
 
+# Contexto para quem usar o Claude Code no servidor (lido ao abrir em /opt/rm8)
+[ -f "$release/deploy/CLAUDE.md" ] && install -m 644 "$release/deploy/CLAUDE.md" "$RM8_DIR/CLAUDE.md"
+
 # ---------- configuração (.env) ----------
 ENV_FILE="$RM8_DIR/shared/env"
 if [ ! -f "$ENV_FILE" ]; then
