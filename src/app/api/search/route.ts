@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { MATCH_MAYBE, MATCH_SEED, MATCH_SURE, parseDescriptor, toVector } from "@/lib/descriptor";
+import { MATCH_LINK, MATCH_LINK_MAX, MATCH_MAYBE, MATCH_SEED, MATCH_SURE, parseDescriptor, toVector } from "@/lib/descriptor";
 import { getEvent } from "@/lib/events";
 import { db } from "@/lib/supabase";
 
@@ -14,6 +14,7 @@ type Row = {
   height: number | null;
   thumb_path: string | null;
   distance: number;
+  linked: boolean;
 };
 
 /** GET = "aquecimento": a página chama ao abrir para evitar a partida a frio da função. */
@@ -32,11 +33,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
   }
 
-  const { data, error } = await db().rpc("match_faces_expanded", {
+  const { data, error } = await db().rpc("match_faces_precise", {
     query: toVector(descriptor),
     event_slug: body.event,
     max_distance: MATCH_MAYBE,
     seed_distance: MATCH_SEED,
+    link_distance: MATCH_LINK,
+    link_max: MATCH_LINK_MAX,
     max_seeds: 12,
     max_results: 300,
   });
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
     width: p.width,
     height: p.height,
     thumb: p.thumb_path ? storage + p.thumb_path : null,
-    sure: p.distance <= MATCH_SURE,
+    sure: !p.linked && p.distance <= MATCH_SURE,
   }));
   return NextResponse.json({ photos }, { headers: { "cache-control": "no-store" } });
 }

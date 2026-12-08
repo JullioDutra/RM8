@@ -27,10 +27,10 @@ O conteúdo (datas, temas, fotos da galeria) fica em **`src/content/site.ts`**.
 2. **Busca (encontrista):** a selfie é analisada **no celular** da pessoa; só o descritor é
    enviado para `/api/search`, que procura os rostos mais próximos no banco. A selfie não sai do
    aparelho e nada é armazenado.
-3. A busca é **expandida**: os rostos muito parecidos com a selfie (outros ângulos) entram
-   na média e a busca é refeita – acha mais fotos sem trazer pessoas erradas.
-4. Distância ≤ 0,55 → "fotos com você"; até 0,58 → "talvez seja você"
-   (ajuste com `MATCH_SURE` / `MATCH_MAYBE`).
+3. Busca precisa (`match_faces_precise`): entra o rosto a até 0,52 da selfie; um rosto um pouco
+   mais longe (até 0,58) só entra se for quase idêntico (≤ 0,40) a um rosto bem próximo da selfie.
+4. Distância ≤ 0,48 → "fotos com você"; o resto → "talvez seja você"
+   (ajuste com `MATCH_SURE` / `MATCH_MAYBE` / `MATCH_LINK` no env, sem recompilar).
 
 ### Desempenho
 
