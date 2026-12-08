@@ -74,8 +74,12 @@ ok "Caddyfile: $CONF_HOST  (no container: $CONF_IN)"
 # Aviso: se o Caddyfile faz parte do repositório do bot, um deploy do bot pode sobrescrevê-lo
 repo=$(git -C "$(dirname "$CONF_HOST")" rev-parse --show-toplevel 2>/dev/null || true)
 if [ -n "$repo" ] && git -C "$repo" ls-files --error-unmatch "$CONF_HOST" >/dev/null 2>&1; then
-  warn "Este Caddyfile está versionado no repositório $repo."
-  warn "Se um deploy do bot sobrescrever o arquivo, o RM8 sai do ar: basta rodar este script de novo."
+  GIT_TRACKED=1
+  warn "Este Caddyfile está versionado no repositório do bot ($repo). Depois de aplicar:"
+  warn "  - um 'git reset --hard' no deploy do bot apaga o bloco do RM8 (é só rodar este script de novo);"
+  warn "  - um 'git pull' que traga mudança NESSE arquivo pode ser recusado pelo git por causa da"
+  warn "    alteração local, e o deploy do bot falharia. Solução definitiva: fazer commit do bloco"
+  warn "    do RM8 no repositório do bot."
 fi
 
 # ---------- montar a nova configuração ----------
@@ -146,6 +150,10 @@ if [ "$SIMULAR" = 1 ]; then
 fi
 
 # ---------- aplicar ----------
+if [ "${GIT_TRACKED:-0}" = 1 ] && [ "${CONFIRMAR:-0}" != 1 ]; then
+  read -r -p "Entendi o aviso sobre o repositório do bot. Aplicar mesmo assim? [s/N] " r </dev/tty
+  [[ "$r" =~ ^[sSyY]$ ]] || die "Cancelado. Nada foi alterado."
+fi
 backup="${CONF_HOST}.bak-rm8-$(date +%Y%m%d-%H%M%S)-$$"
 [ -e "$backup" ] && die "Backup já existe: $backup"
 cp -p "$CONF_HOST" "$backup"
