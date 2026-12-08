@@ -36,6 +36,9 @@ curl -fsS -o /dev/null "http://127.0.0.1:${RM8_PORT}/" || die "O site não respo
 
 # ---------- quem está nas portas 80/443? ----------
 web_owner=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -o 'users:(("[^"]*' | sed 's/users:(("//' | sort -u | tr '\n' ' ' || true)
+if grep -qw caddy <<<"$web_owner"; then
+  die "As portas 80/443 são do Caddy. Use: sudo bash $(dirname "$0")/caddy.sh $DOMAIN --simular"
+fi
 if [ -n "$web_owner" ] && ! grep -qw nginx <<<"$web_owner"; then
   die "As portas 80/443 já são usadas por: $web_owner. Nesse caso a configuração precisa ser feita nesse programa – mande esta mensagem para o Claude."
 fi

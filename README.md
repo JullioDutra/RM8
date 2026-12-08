@@ -76,6 +76,10 @@ curl -fsSLo /tmp/rm8-instalar.sh https://raw.githubusercontent.com/JullioDutra/R
 sudo bash /tmp/rm8-instalar.sh
 sudo nano /opt/rm8/shared/env        # preencher chaves e rodar o passo 2 de novo
 # 3) HTTPS (obrigatório para a câmera): domínio próprio ou "auto" (IP.sslip.io)
+#    servidor com Caddy no Docker (caso atual): acrescenta um bloco no Caddyfile do bot
+sudo bash /opt/rm8/current/deploy/caddy.sh rm8.seudominio.com.br --simular   # mostra e valida
+sudo bash /opt/rm8/current/deploy/caddy.sh rm8.seudominio.com.br             # aplica
+#    servidor sem servidor web: nginx + certbot
 sudo bash /opt/rm8/current/deploy/https.sh rm8.seudominio.com.br
 ```
 

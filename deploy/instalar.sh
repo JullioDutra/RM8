@@ -194,7 +194,12 @@ ls -1dt "$RM8_DIR"/releases/*/ 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | x
 ok "Site rodando em http://127.0.0.1:${RM8_PORT} (uso de memória: $(systemctl show rm8 -p MemoryCurrent --value | awk '{printf "%d MB", $1/1048576}'))"
 echo
 echo "Próximo passo (só na primeira vez): publicar com HTTPS"
-echo "  sudo bash $RM8_DIR/current/deploy/https.sh seu-dominio.com.br"
+if command -v docker >/dev/null && docker ps --format '{{.Image}}' 2>/dev/null | grep -q '^caddy'; then
+  echo "  (o servidor já tem Caddy no Docker – use o caddy.sh)"
+  echo "  sudo bash $RM8_DIR/current/deploy/caddy.sh seu-dominio.com.br --simular"
+else
+  echo "  sudo bash $RM8_DIR/current/deploy/https.sh seu-dominio.com.br"
+fi
 echo "Comandos úteis:"
 echo "  systemctl status rm8        # situação"
 echo "  journalctl -u rm8 -f        # logs"
