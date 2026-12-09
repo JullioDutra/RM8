@@ -9,7 +9,7 @@ const anton = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton
 const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat" });
 const yellowtail = Yellowtail({ weight: "400", subsets: ["latin"], variable: "--font-yellowtail" });
 
-/** Favicon = logo enviada no /admin (aba Logo); sem logo, um "RM8" em SVG. */
+/** Favicon = logo enviada no /admin (aba Logo); sem ela, o "RM8†" oficial em azul. */
 export async function generateMetadata(): Promise<Metadata> {
   const logo = await getLogoUrl().catch(() => null);
   return {
@@ -17,7 +17,13 @@ export async function generateMetadata(): Promise<Metadata> {
     description: "Grupo de jovens RM8 – Jovens Herdeiros de Cristo, da Paróquia São José Operário.",
     icons: logo
       ? { icon: logo, apple: logo, shortcut: logo }
-      : { icon: { url: "/favicon.svg", type: "image/svg+xml" }, apple: "/favicon.svg" },
+      : {
+          icon: [
+            { url: "/favicon.svg", type: "image/svg+xml" },
+            { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+          ],
+          apple: "/apple-icon.png",
+        },
   };
 }
 
