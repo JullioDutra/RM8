@@ -14,7 +14,7 @@ const AUTO_FRAMES = 3;
 /** Rosto precisa ocupar ao menos esta fração da largura do quadro. */
 const MIN_FACE_RATIO = 0.18;
 
-export function PhotoFinder({ event }: { event: string }) {
+export function PhotoFinder({ event, allPhotosUrl }: { event: string; allPhotosUrl?: string }) {
   const [stage, setStage] = useState<Stage>("intro");
   const [ready, setReady] = useState(false);
   const [faceState, setFaceState] = useState<FaceState>("loading");
@@ -290,6 +290,16 @@ export function PhotoFinder({ event }: { event: string }) {
               if (f) handleFile(f);
             }}
           />
+          {allPhotosUrl && (
+            <a
+              href={allPhotosUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 block text-sm font-semibold text-gold underline-offset-4 hover:underline"
+            >
+              Ver todas as fotos no Drive ↗
+            </a>
+          )}
           <p className="mt-6 text-xs text-white/50">
             🔒 Sua selfie é analisada aqui no seu aparelho. Ela não é enviada nem armazenada.
           </p>
@@ -354,7 +364,7 @@ export function PhotoFinder({ event }: { event: string }) {
         </pre>
       )}
 
-      {stage === "results" && <Gallery photos={photos} selfie={selfie} elapsed={elapsed} onRestart={restart} />}
+      {stage === "results" && <Gallery photos={photos} selfie={selfie} elapsed={elapsed} onRestart={restart} allPhotosUrl={allPhotosUrl} />}
     </div>
   );
 }

@@ -5,6 +5,8 @@ export type EventConfig = {
   date: string;
   /** Nome da variável de ambiente com o ID da pasta do Drive */
   folderEnv: string;
+  /** Pasta pública do Drive com todas as fotos (botão "Ver todas as fotos") */
+  driveUrl: string;
 };
 
 export const EVENTS: EventConfig[] = [
@@ -14,6 +16,7 @@ export const EVENTS: EventConfig[] = [
     subtitle: "Encontro de jovens RM8",
     date: "Dezembro 2026",
     folderEnv: "DRIVE_FOLDER_METAMORFOSE",
+    driveUrl: "https://drive.google.com/drive/folders/1iw8E70aMeVEZjKORk3ZQW5yCrtSg5fgZ",
   },
 ];
 

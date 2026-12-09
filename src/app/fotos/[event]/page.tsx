@@ -37,7 +37,7 @@ export default async function FotosPage({ params }: Props) {
         <p className="mx-auto mt-4 max-w-md text-center text-white/75">
           Tire uma selfie e encontre todas as fotos do encontro em que você aparece.
         </p>
-        <PhotoFinder event={event.slug} />
+        <PhotoFinder event={event.slug} allPhotosUrl={event.driveUrl} />
       </div>
     </div>
   );

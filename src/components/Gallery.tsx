@@ -39,7 +39,9 @@ export function Gallery({
   selfie,
   elapsed,
   onRestart,
+  allPhotosUrl,
 }: {
+  allPhotosUrl?: string;
   photos: Photo[];
   selfie: string | null;
   elapsed: number | null;
@@ -84,9 +86,21 @@ export function Gallery({
             {elapsed !== null && <span className="text-white/35"> · {elapsed}s</span>}
           </p>
         </div>
-        <button onClick={onRestart} className="rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold hover:border-white">
-          Tirar outra selfie
-        </button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button onClick={onRestart} className="rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold hover:border-white">
+            Tirar outra selfie
+          </button>
+          {allPhotosUrl && (
+            <a
+              href={allPhotosUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-night hover:bg-gold-soft"
+            >
+              Ver todas as fotos ↗
+            </a>
+          )}
+        </div>
       </div>
 
       {photos.length === 0 && (
@@ -106,6 +120,15 @@ export function Gallery({
           <p className="text-sm text-white/50">Semelhança menor – confira se é você mesmo.</p>
           <Grid photos={maybe} offset={sure.length} onOpen={openPhoto} />
         </>
+      )}
+
+      {allPhotosUrl && photos.length > 0 && (
+        <p className="mt-12 text-center text-sm text-white/60">
+          Faltou alguma?{" "}
+          <a href={allPhotosUrl} target="_blank" rel="noreferrer" className="font-semibold text-gold underline underline-offset-4">
+            Ver todas as fotos do encontro no Drive
+          </a>
+        </p>
       )}
 
       {/* direto no <body>: dentro da página o cabeçalho fixo ficava por cima do botão de fechar */}
