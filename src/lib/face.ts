@@ -80,7 +80,7 @@ export async function loadFaceApi(mode: Mode = "selfie"): Promise<typeof FaceApi
  * A primeira inferência no WebGL compila os shaders e leva alguns segundos.
  * Fazemos isso com uma imagem vazia enquanto a pessoa ainda está abrindo a câmera.
  */
-export function warmup(): Promise<void> {
+export function warmup(onError?: (e: unknown) => void): Promise<void> {
   warmed ??= (async () => {
     const faceapi = await loadFaceApi("selfie");
     const c = document.createElement("canvas");
@@ -91,8 +91,9 @@ export function warmup(): Promise<void> {
     await faceapi.nets.tinyFaceDetector.locateFaces(c, new faceapi.TinyFaceDetectorOptions({ inputSize: SELFIE_INPUT }));
     await faceapi.nets.faceLandmark68Net.detectLandmarks(c);
     await embedFaces(faceapi.tf, [alignFace(c, [[50, 60], [110, 60], [80, 90], [55, 120], [105, 120]])]);
-  })().catch(() => {
+  })().catch((e) => {
     warmed = null;
+    onError?.(e);
   });
   return warmed;
 }

@@ -34,12 +34,14 @@ export function PhotoFinder({ event }: { event: string }) {
   const cameraRef = useRef<HTMLDivElement>(null);
   const [debug, setDebug] = useState<Record<string, number> | null>(null);
   const mark = useCallback((k: string, ms: number) => setDebug((d) => (d ? { ...d, [k]: Math.round(ms) } : d)), []);
+  /** Último erro técnico (só aparece com ?debug=1). */
+  const [debugError, setDebugError] = useState<string | null>(null);
 
   // Assim que a página abre: baixa os modelos, compila na GPU e acorda a API.
   useEffect(() => {
     if (new URLSearchParams(location.search).has("debug")) setDebug({});
     const t = performance.now();
-    warmup().then(() => {
+    warmup((e) => setDebugError(`preparo: ${String((e as Error)?.message ?? e)}`)).then(() => {
       mark("preparo (modelos + GPU)", performance.now() - t);
       setReady(true);
     });
@@ -86,6 +88,16 @@ export function PhotoFinder({ event }: { event: string }) {
     search(averageDescriptors(buf.slice(-AUTO_FRAMES)));
   }, [search, stopCamera, mark]);
 
+  // Liga a câmera ao <video> só depois que ele existe na tela (no iPhone o elemento
+  // podia ainda não estar montado e o vídeo ficava preto, sem nunca capturar).
+  useEffect(() => {
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (stage !== "camera" || !video || !stream || video.srcObject === stream) return;
+    video.srcObject = stream;
+    video.play().catch((e) => setDebugError(`play: ${String(e?.message ?? e)}`));
+  }, [stage]);
+
   // Análise ao vivo da câmera: quando o rosto fica estável, captura sozinho.
   useEffect(() => {
     if (stage !== "camera" || !ready) return;
@@ -94,37 +106,51 @@ export function PhotoFinder({ event }: { event: string }) {
     let firstFrame = true;
     setFaceState("none");
 
+    let failures = 0;
     (async () => {
       while (active && !capturedRef.current) {
-        const video = videoRef.current;
-        if (!video || video.readyState < 2 || !video.videoWidth) {
-          await new Promise((r) => setTimeout(r, 100));
-          continue;
-        }
-        const tf = performance.now();
-        toCanvas(video, FRAME_SIDE, canvas);
-        const face = await detectSelfie(canvas);
-        mark(firstFrame ? "1º quadro" : "análise por quadro", performance.now() - tf);
-        firstFrame = false;
-        if (!active) break;
+        try {
+          const video = videoRef.current;
+          if (!video || video.readyState < 2 || !video.videoWidth) {
+            await new Promise((r) => setTimeout(r, 100));
+            continue;
+          }
+          const tf = performance.now();
+          toCanvas(video, FRAME_SIDE, canvas);
+          const face = await detectSelfie(canvas);
+          mark(firstFrame ? "1º quadro" : "análise por quadro", performance.now() - tf);
+          firstFrame = false;
+          if (!active) break;
 
-        const buf = bufferRef.current;
-        if (!face) {
-          setFaceState("none");
-          buf.length = 0;
-        } else if (face.box.width / canvas.width < MIN_FACE_RATIO) {
-          setFaceState("far");
-          buf.length = 0;
-        } else {
-          setFaceState("ok");
-          // Se o rosto mudou muito (outra pessoa entrou), recomeça.
-          if (buf.length && similarity(face.descriptor, averageDescriptors(buf)) < 0.5) buf.length = 0;
-          buf.push(face.descriptor);
-          if (buf.length > AUTO_FRAMES) buf.shift();
-          frameRef.current = canvas;
+          const buf = bufferRef.current;
+          if (!face) {
+            setFaceState("none");
+            buf.length = 0;
+          } else if (face.box.width / canvas.width < MIN_FACE_RATIO) {
+            setFaceState("far");
+            buf.length = 0;
+          } else {
+            setFaceState("ok");
+            // Se o rosto mudou muito (outra pessoa entrou), recomeça.
+            if (buf.length && similarity(face.descriptor, averageDescriptors(buf)) < 0.5) buf.length = 0;
+            buf.push(face.descriptor);
+            if (buf.length > AUTO_FRAMES) buf.shift();
+            frameRef.current = canvas;
+          }
+          setProgress(Math.min(1, buf.length / AUTO_FRAMES));
+          if (buf.length >= AUTO_FRAMES) capture();
+          failures = 0;
+        } catch (e) {
+          // antes um erro aqui parava a análise em silêncio e a foto nunca era tirada
+          setDebugError(`quadro: ${String((e as Error)?.message ?? e)}`);
+          if (++failures >= 5) {
+            stopCamera();
+            setStage("intro");
+            setError("Não conseguimos analisar a câmera neste aparelho. Toque em “Escolher foto da galeria” e envie uma selfie.");
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 300));
         }
-        setProgress(Math.min(1, buf.length / AUTO_FRAMES));
-        if (buf.length >= AUTO_FRAMES) capture();
         await new Promise((r) => requestAnimationFrame(r));
       }
     })();
@@ -132,7 +158,7 @@ export function PhotoFinder({ event }: { event: string }) {
     return () => {
       active = false;
     };
-  }, [stage, ready, capture, mark]);
+  }, [stage, ready, capture, mark, stopCamera]);
 
   async function openCamera() {
     setError(null);
@@ -152,12 +178,6 @@ export function PhotoFinder({ event }: { event: string }) {
       mark("abrir câmera", performance.now() - t);
       setStage("camera");
       requestAnimationFrame(() => cameraRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      });
     } catch {
       setError("Não conseguimos acessar a câmera. Libere a permissão ou envie uma foto da galeria.");
     }
@@ -178,7 +198,8 @@ export function PhotoFinder({ event }: { event: string }) {
       }
       setSelfie(toCanvas(canvas, 320).toDataURL("image/jpeg", 0.7));
       await search(face.descriptor);
-    } catch {
+    } catch (e) {
+      setDebugError(`galeria: ${String((e as Error)?.message ?? e)}`);
       setError("Não foi possível abrir essa imagem.");
       setStage("intro");
     }
@@ -249,7 +270,7 @@ export function PhotoFinder({ event }: { event: string }) {
       {stage === "camera" && (
         <div ref={cameraRef} className="mx-auto max-w-md">
           <div className="relative aspect-[3/4] overflow-hidden rounded-3xl bg-black">
-            <video ref={videoRef} playsInline muted className="size-full -scale-x-100 object-cover" />
+            <video ref={videoRef} playsInline muted autoPlay className="size-full -scale-x-100 object-cover" />
             <div
               aria-hidden
               className="pointer-events-none absolute left-1/2 top-[45%] h-[58%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 shadow-[0_0_0_9999px_rgba(7,10,28,0.55)] transition-colors duration-200"
@@ -300,6 +321,7 @@ export function PhotoFinder({ event }: { event: string }) {
       {debug && (
         <pre className="mx-auto mb-6 max-w-md rounded-xl bg-black/60 p-3 text-xs text-green-300">
           {Object.entries(debug).map(([k, v]) => `${k}: ${v} ms`).join("\n") || "debug ligado"}
+          {debugError && `\nERRO ${debugError}`}
         </pre>
       )}
 
