@@ -37,6 +37,32 @@ export function PhotoFinder({ event }: { event: string }) {
   /** Último erro técnico (só aparece com ?debug=1). */
   const [debugError, setDebugError] = useState<string | null>(null);
 
+  // Resultados guardados na aba: voltar do download/Drive (ou recarregar) mostra as
+  // mesmas fotos em vez de pedir outra selfie.
+  const saveKey = `rm8-results-${event}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(saveKey) ?? "null") as
+        | { photos: Photo[]; selfie: string | null; at: number }
+        | null;
+      if (saved && Date.now() - saved.at < 6 * 3600_000) {
+        setPhotos(saved.photos);
+        setSelfie(saved.selfie);
+        setStage("results");
+      }
+    } catch {
+      /* armazenamento indisponível (modo privado) – segue normal */
+    }
+  }, [saveKey]);
+  useEffect(() => {
+    if (stage !== "results") return;
+    try {
+      sessionStorage.setItem(saveKey, JSON.stringify({ photos, selfie, at: Date.now() }));
+    } catch {
+      /* sem espaço / modo privado */
+    }
+  }, [stage, photos, selfie, saveKey]);
+
   // Assim que a página abre: baixa os modelos, compila na GPU e acorda a API.
   useEffect(() => {
     if (new URLSearchParams(location.search).has("debug")) setDebug({});
@@ -206,6 +232,9 @@ export function PhotoFinder({ event }: { event: string }) {
   }
 
   function restart() {
+    try {
+      sessionStorage.removeItem(saveKey);
+    } catch {}
     setPhotos([]);
     setSelfie(null);
     setError(null);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { downloadUrl, driveUrl, largeUrl, proxyUrl } from "@/lib/photos";
 
 export type Photo = {
@@ -49,6 +50,23 @@ export function Gallery({
   const ordered = [...sure, ...maybe];
   const [open, setOpen] = useState<number | null>(null);
 
+  // A foto ampliada ganha uma entrada no histórico: o "voltar" do celular fecha a foto
+  // e volta para a grade, em vez de sair da página.
+  useEffect(() => {
+    const onPop = () => setOpen(null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const openPhoto = (i: number) => {
+    if (open === null) history.pushState({ rm8Photo: true }, "");
+    setOpen(i);
+  };
+  const changePhoto = (i: number | null) => {
+    if (i !== null) return setOpen(i);
+    if (history.state?.rm8Photo) history.back(); // dispara popstate → fecha
+    else setOpen(null);
+  };
+
   return (
     <div>
       <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
@@ -81,16 +99,17 @@ export function Gallery({
         </div>
       )}
 
-      <Grid photos={sure} offset={0} onOpen={setOpen} />
+      <Grid photos={sure} offset={0} onOpen={openPhoto} />
       {maybe.length > 0 && (
         <>
           <h2 className="mt-12 mb-1 font-display text-2xl uppercase text-white/80">Talvez seja você</h2>
           <p className="text-sm text-white/50">Semelhança menor – confira se é você mesmo.</p>
-          <Grid photos={maybe} offset={sure.length} onOpen={setOpen} />
+          <Grid photos={maybe} offset={sure.length} onOpen={openPhoto} />
         </>
       )}
 
-      {open !== null && <Lightbox photos={ordered} index={open} onChange={setOpen} />}
+      {/* direto no <body>: dentro da página o cabeçalho fixo ficava por cima do botão de fechar */}
+      {open !== null && createPortal(<Lightbox photos={ordered} index={open} onChange={changePhoto} />, document.body)}
     </div>
   );
 }
@@ -163,7 +182,7 @@ function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number;
     <div
       role="dialog"
       aria-modal
-      className="fixed inset-0 z-50 flex flex-col bg-black/95"
+      className="fixed inset-0 z-[100] flex flex-col bg-black/95"
       onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touchX === null) return;
