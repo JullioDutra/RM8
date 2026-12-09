@@ -5,6 +5,7 @@ import { MeetingCard } from "@/components/MeetingCard";
 import { PhotoGrid } from "@/components/PhotoGrid";
 import { INSTAGRAM, PLACE, fmtDay, fmtLong, fmtMonth, fmtTime, upcomingMeetings } from "@/content/site";
 import { getMeetings, getSitePhotos } from "@/lib/content";
+import { ArrowRight, MapPin } from "lucide-react";
 
 // Recalcula o "próximo encontro" a cada 10 min (edições no /admin atualizam na hora).
 export const revalidate = 600;
@@ -60,7 +61,9 @@ export default async function Home() {
               <div className="mt-6 border-t border-white/15 pt-5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-white/60">Tema</p>
                 <p className="mt-1 font-display text-3xl uppercase leading-tight">{next.theme}</p>
-                <p className="mt-3 text-sm text-white/70">📍 {next.place ?? PLACE}</p>
+                <p className="mt-3 flex items-center gap-1.5 text-sm text-white/70">
+                  <MapPin className="size-4 shrink-0" aria-hidden /> {next.place ?? PLACE}
+                </p>
               </div>
             </div>
           ) : (
@@ -85,7 +88,9 @@ export default async function Home() {
                 Tire uma selfie e veja só as fotos do encontro em que você aparece.
               </p>
             </div>
-            <span className="mt-8 font-bold text-gold group-hover:underline">Encontrar minhas fotos →</span>
+            <span className="mt-8 inline-flex items-center gap-1.5 font-bold text-gold group-hover:underline">
+              Encontrar minhas fotos <ArrowRight className="size-4" aria-hidden />
+            </span>
           </Link>
           <Shortcut href="/encontros" title="Encontros" text="Datas, temas e o que já vivemos juntos." />
           <Shortcut href="/galeria" title="Galeria" text="Momentos do grupo ao longo do ano." />
@@ -173,7 +178,9 @@ function Shortcut({ href, title, text, external }: { href: string; title: string
     <>
       <h3 className="font-display text-2xl uppercase">{title}</h3>
       <p className="mt-2 text-sm text-ink/60">{text}</p>
-      <span className="mt-4 inline-block text-sm font-bold text-royal group-hover:underline">Abrir →</span>
+      <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-royal group-hover:underline">
+        Abrir <ArrowRight className="size-4" aria-hidden />
+      </span>
     </>
   );
   return external ? (
@@ -195,7 +202,9 @@ function SectionTitle({ eyebrow, title, href, link }: { eyebrow: string; title: 
         <h2 className="mt-2 font-display text-4xl uppercase">{title}</h2>
       </div>
       <Link href={href} className="shrink-0 text-sm font-bold text-royal hover:underline">
-        {link} →
+        <span className="inline-flex items-center gap-1">
+          {link} <ArrowRight className="size-4" aria-hidden />
+        </span>
       </Link>
     </div>
   );

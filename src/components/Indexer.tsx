@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { detectAllFaces, loadFaceApi, loadImage, toCanvas } from "@/lib/face";
+import { Check, CircleCheck, X } from "lucide-react";
 
 type Pending = { id: string; name: string; width?: number; height?: number };
 type Status = { total: number; indexed: number; faces: number; pending: Pending[] };
@@ -195,7 +196,9 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
           </dl>
 
           {total === 0 ? (
-            <p className="mt-6 text-center text-white/70">✅ Tudo indexado.</p>
+            <p className="mt-6 flex items-center justify-center gap-2 text-white/70">
+              <CircleCheck className="size-5 text-green-400" aria-hidden /> Tudo indexado.
+            </p>
           ) : running ? (
             <div className="mt-6">
               <div className="h-3 overflow-hidden rounded-full bg-white/10">
@@ -226,8 +229,9 @@ export function Indexer({ events, adminKey }: { events: { slug: string; name: st
       {log.length > 0 && (
         <ul className="max-h-80 overflow-auto rounded-2xl border border-white/10 bg-ink p-4 font-mono text-xs">
           {log.map((l, i) => (
-            <li key={i} className={l.error ? "text-red-300" : "text-white/60"}>
-              {l.error ? `✗ ${l.name}: ${l.error}` : `✓ ${l.name} – ${l.faces} rosto(s)`}
+            <li key={i} className={`flex items-start gap-1.5 ${l.error ? "text-red-300" : "text-white/60"}`}>
+              {l.error ? <X className="mt-px size-3.5 shrink-0" aria-hidden /> : <Check className="mt-px size-3.5 shrink-0" aria-hidden />}
+              <span>{l.error ? `${l.name}: ${l.error}` : `${l.name} – ${l.faces} rosto(s)`}</span>
             </li>
           ))}
         </ul>

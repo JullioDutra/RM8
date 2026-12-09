@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { downloadUrl, driveUrl, largeUrl, proxyUrl } from "@/lib/photos";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Download, ExternalLink, SearchX, X } from "lucide-react";
 
 export type Photo = {
   id: string;
@@ -95,9 +96,10 @@ export function Gallery({
               href={allPhotosUrl}
               target="_blank"
               rel="noreferrer"
-              className="rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-night hover:bg-gold-soft"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-night hover:bg-gold-soft"
             >
-              Ver todas as fotos ↗
+              Ver todas as fotos
+              <ArrowUpRight className="size-4" aria-hidden />
             </a>
           )}
         </div>
@@ -105,7 +107,8 @@ export function Gallery({
 
       {photos.length === 0 && (
         <div className="mt-10 rounded-3xl border border-white/10 bg-night/60 p-8 text-center text-white/70">
-          <p>Não encontramos você nas fotos ainda. 😕</p>
+          <SearchX className="mx-auto mb-3 size-10 text-gold" strokeWidth={1.5} aria-hidden />
+          <p>Não encontramos você nas fotos ainda.</p>
           <p className="mt-2 text-sm">
             Tente outra selfie com boa luz e o rosto de frente. Se as fotos ainda estão sendo enviadas,
             volte mais tarde!
@@ -218,8 +221,8 @@ function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number;
         <span>
           {index + 1} / {photos.length}
         </span>
-        <button onClick={() => onChange(null)} aria-label="Fechar" className="rounded-full px-3 py-1 text-2xl hover:text-white">
-          ✕
+        <button onClick={() => onChange(null)} aria-label="Fechar" className="rounded-full p-2 hover:bg-white/10 hover:text-white">
+          <X className="size-6" aria-hidden />
         </button>
       </div>
       <div className="relative flex flex-1 items-center justify-center overflow-hidden px-2">
@@ -240,20 +243,22 @@ function Lightbox({ photos, index, onChange }: { photos: Photo[]; index: number;
         />
         {photos.length > 1 && (
           <>
-            <button onClick={() => go(-1)} aria-label="Anterior" className="absolute left-2 rounded-full bg-white/10 px-4 py-3 text-xl hover:bg-white/20">
-              ‹
+            <button onClick={() => go(-1)} aria-label="Anterior" className="absolute left-2 rounded-full bg-white/10 p-3 hover:bg-white/20">
+              <ChevronLeft className="size-5" aria-hidden />
             </button>
-            <button onClick={() => go(1)} aria-label="Próxima" className="absolute right-2 rounded-full bg-white/10 px-4 py-3 text-xl hover:bg-white/20">
-              ›
+            <button onClick={() => go(1)} aria-label="Próxima" className="absolute right-2 rounded-full bg-white/10 p-3 hover:bg-white/20">
+              <ChevronRight className="size-5" aria-hidden />
             </button>
           </>
         )}
       </div>
       <div className="flex justify-center gap-3 p-4">
-        <a href={downloadUrl(photo.id, photo.name)} download className="rounded-full bg-gold px-6 py-3 font-bold text-night hover:bg-gold-soft">
+        <a href={downloadUrl(photo.id, photo.name)} download className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 font-bold text-night hover:bg-gold-soft">
+          <Download className="size-5" aria-hidden />
           Baixar em alta qualidade
         </a>
-        <a href={driveUrl(photo.id)} target="_blank" rel="noreferrer" className="rounded-full border border-white/25 px-5 py-3 font-semibold">
+        <a href={driveUrl(photo.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 font-semibold">
+          <ExternalLink className="size-4" aria-hidden />
           Abrir no Drive
         </a>
       </div>

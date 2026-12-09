@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch, btn, field, shrinkImage } from "./api";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 type Photo = { id: string; src: string; alt: string };
 const HOME_COUNT = 6;
@@ -124,10 +125,10 @@ export function PhotosAdmin({ adminKey }: { adminKey: string }) {
               />
               <div className="flex items-center gap-2 text-sm">
                 <button disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg bg-white/10 px-3 py-1.5 disabled:opacity-30" aria-label="Mover para antes">
-                  ←
+                  <ArrowLeft className="size-4" aria-hidden />
                 </button>
                 <button disabled={i === photos.length - 1} onClick={() => move(i, 1)} className="rounded-lg bg-white/10 px-3 py-1.5 disabled:opacity-30" aria-label="Mover para depois">
-                  →
+                  <ArrowRight className="size-4" aria-hidden />
                 </button>
                 <button onClick={() => remove(p)} className="ml-auto text-white/50 hover:text-red-300">
                   Apagar

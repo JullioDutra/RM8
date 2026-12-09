@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { averageDescriptors, detectInPhoto, detectSelfie, fileToCanvas, similarity, toCanvas, warmup } from "@/lib/face";
 import { Gallery, type Photo } from "./Gallery";
+import { ArrowUpRight, Camera, ImageUp, Lock, ScanFace } from "lucide-react";
 
 type Stage = "intro" | "camera" | "analyzing" | "searching" | "results";
 type FaceState = "loading" | "none" | "far" | "ok";
@@ -259,8 +260,8 @@ export function PhotoFinder({ event, allPhotosUrl }: { event: string; allPhotosU
 
       {stage === "intro" && (
         <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-night/60 p-6 text-center backdrop-blur sm:p-8">
-          <div className="mx-auto flex size-24 items-center justify-center rounded-full border-2 border-dashed border-gold/60 text-4xl">
-            🤳
+          <div className="mx-auto flex size-24 items-center justify-center rounded-full border-2 border-dashed border-gold/60 text-gold">
+            <ScanFace className="size-11" strokeWidth={1.5} aria-hidden />
           </div>
           <ol className="mt-6 space-y-2 text-left text-sm text-white/75">
             <li><b className="text-gold">1.</b> Abra a câmera e olhe para ela, sem óculos escuros.</li>
@@ -269,14 +270,16 @@ export function PhotoFinder({ event, allPhotosUrl }: { event: string; allPhotosU
           </ol>
           <button
             onClick={openCamera}
-            className="mt-7 w-full rounded-full bg-gold py-3.5 font-bold text-night transition hover:bg-gold-soft"
+            className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-gold py-3.5 font-bold text-night transition hover:bg-gold-soft"
           >
+            <Camera className="size-5" aria-hidden />
             Tirar selfie
           </button>
           <button
             onClick={() => fileRef.current?.click()}
-            className="mt-3 w-full rounded-full border border-white/25 py-3 font-semibold text-white/90 transition hover:border-white"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-white/25 py-3 font-semibold text-white/90 transition hover:border-white"
           >
+            <ImageUp className="size-5" aria-hidden />
             Escolher foto da galeria
           </button>
           <input
@@ -295,13 +298,15 @@ export function PhotoFinder({ event, allPhotosUrl }: { event: string; allPhotosU
               href={allPhotosUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 block text-sm font-semibold text-gold underline-offset-4 hover:underline"
+              className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-gold underline-offset-4 hover:underline"
             >
-              Ver todas as fotos no Drive ↗
+              Ver todas as fotos no Drive
+              <ArrowUpRight className="size-4" aria-hidden />
             </a>
           )}
-          <p className="mt-6 text-xs text-white/50">
-            🔒 Sua selfie é analisada aqui no seu aparelho. Ela não é enviada nem armazenada.
+          <p className="mt-6 flex items-start justify-center gap-1.5 text-xs text-white/50">
+            <Lock className="mt-px size-3.5 shrink-0" aria-hidden />
+            Sua selfie é analisada aqui no seu aparelho. Ela não é enviada nem armazenada.
           </p>
         </div>
       )}
